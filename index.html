@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>منصة التبرعات - مهندس محمد علاء</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#eef2f7;
+}
+
+#loginPage{
+position:fixed;
+inset:0;
+background:#0f172a;
+display:flex;
+justify-content:center;
+align-items:center;
+}
+
+.login-box{
+background:#fff;
+padding:20px;
+width:320px;
+border-radius:12px;
+text-align:center;
+}
+
+.main-logo{
+width:90px;
+height:90px;
+object-fit:contain;
+display:block;
+margin:0 auto 10px;
+}
+
+#app{display:none}
+
+.container{
+padding:20px;
+margin-right:220px;
+}
+
+.sidebar{
+position:fixed;
+right:0;
+top:0;
+width:200px;
+height:100%;
+background:#0f172a;
+color:#fff;
+padding:10px;
+}
+
+.sidebar button{
+width:100%;
+padding:10px;
+margin-top:10px;
+background:#1e293b;
+color:#fff;
+border:none;
+border-radius:6px;
+cursor:pointer;
+}
+
+/* HEADER */
+.header{
+text-align:center;
+padding:20px;
+border-radius:12px;
+margin-bottom:15px;
+background:linear-gradient(135deg,#0f172a,#1e293b);
+color:#fff;
+box-shadow:0 5px 15px rgba(0,0,0,0.2);
+}
+
+.header h1{
+margin:10px 0;
+font-size:22px;
+}
+
+.engineer{
+font-size:14px;
+color:#e2e8f0;
+}
+
+/* CARD */
+.card{
+background:#fff;
+padding:15px;
+margin-bottom:10px;
+border-radius:10px;
+}
+
+input,select,button{
+width:100%;
+padding:10px;
+margin:5px 0;
+border-radius:6px;
+border:1px solid #ccc;
+}
+
+button{
+background:#0f172a;
+color:#fff;
+border:none;
+cursor:pointer;
+}
+
+/* ITEMS */
+.item{
+background:#fff;
+padding:10px;
+margin-top:10px;
+border-radius:8px;
+border-right:5px solid #16a34a;
+}
+
+.unpaid{
+border-right:5px solid red;
+}
+
+.editing{
+background:#fde047 !important;
+border-right:5px solid #f59e0b !important;
+}
+
+/* STATS */
+.stats{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+.stat{
+padding:10px;
+border-radius:8px;
+color:#fff;
+text-align:center;
+}
+
+.green{background:#16a34a;}
+.orange{background:#f59e0b;}
+
+#editBox{
+display:none;
+border:2px dashed #0f172a;
+}
+
+.footer{
+text-align:center;
+padding:10px;
+color:#64748b;
+font-size:13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage">
+<div class="login-box">
+
+<img src="download (1).svg" class="main-logo">
+
+<h3>تسجيل الدخول</h3>
+<input id="user" placeholder="user">
+<input id="pass" type="password" placeholder="pass">
+<button onclick="login()">دخول</button>
+<p id="err" style="color:red"></p>
+
+</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+<div class="sidebar">
+
+<button style="background:#dc2626" onclick="clearAll()">🗑 حذف الكل</button>
+
+<button onclick="exportExcel('all')">تصدير</button>
+<button onclick="exportExcel('kids')">أطفال</button>
+<button onclick="exportExcel('adults')">كبار</button>
+
+<button onclick="document.getElementById('file').click()">استيراد</button>
+<input type="file" id="file" style="display:none" onchange="importExcel(event)">
+
+<button onclick="logout()">خروج</button>
+
+</div>
+
+<div class="container">
+
+<!-- HEADER -->
+<div class="header">
+
+<img src="download (1).svg" class="main-logo">
+
+<h1>منصة أهل كفر مشله</h1>
+
+<div class="engineer">
+👨‍💻 تصميم وإشراف: <b>mohamedalaa emam</b>
+</div>
+
+</div>
+
+<!-- ADD -->
+<div class="card">
+
+<h3>إضافة متبرع</h3>
+
+<input id="id" type="number" placeholder="رقم">
+<input id="name" placeholder="اسم">
+<input id="amount" type="number" placeholder="مبلغ">
+
+<select id="type">
+<option value="kids">أطفال</option>
+<option value="adults">كبار</option>
+</select>
+
+<select id="currency">
+<option value="EGP">جنيه</option>
+<option value="AED">درهم</option>
+</select>
+
+<input id="campaign" placeholder="حملة">
+
+<button onclick="addOrUpdate()">حفظ</button>
+
+</div>
+
+<!-- SEARCH -->
+<div class="card">
+<input id="search" oninput="render()" placeholder="بحث">
+</div>
+
+<!-- STATS -->
+<div class="card">
+
+<h3>📊 الإحصائيات</h3>
+
+<div class="stats">
+
+<div class="stat green">
+مدفوع جنيه<br><span id="paidEGP">0</span>
+</div>
+
+<div class="stat green">
+مدفوع درهم<br><span id="paidAED">0</span>
+</div>
+
+<div class="stat orange">
+مطلوب جنيه<br><span id="reqEGP">0</span>
+</div>
+
+<div class="stat orange">
+مطلوب درهم<br><span id="reqAED">0</span>
+</div>
+
+</div>
+
+</div>
+
+<div id="list"></div>
+
+<!-- EDIT -->
+<div id="editBox" class="card">
+
+<h3>تعديل المتبرع</h3>
+
+<input id="e_id" type="number">
+<input id="e_name">
+<input id="e_amount" type="number">
+
+<select id="e_type">
+<option value="kids">أطفال</option>
+<option value="adults">كبار</option>
+</select>
+
+<select id="e_currency">
+<option value="EGP">جنيه</option>
+<option value="AED">درهم</option>
+</select>
+
+<input id="e_campaign">
+
+<button onclick="saveEdit()">حفظ التعديل</button>
+
+</div>
+
+<div class="footer">
+© جميع الحقوق محفوظة -eng:mohamedalaaemam
+</div>
+
+</div>
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("data")) || [];
+let editIndex = null;
+
+/* LOGIN */
+function login(){
+if(user.value==="mohamed" && pass.value==="muslim"){
+loginPage.style.display="none";
+app.style.display="block";
+render();
+}else err.innerText="خطأ";
+}
+
+function logout(){location.reload();}
+
+function save(){
+localStorage.setItem("data",JSON.stringify(data));
+}
+
+/* ================= ADD (FIXED 100%) ================= */
+function addOrUpdate(){
+
+let idVal = Number(document.getElementById("id").value);
+let nameVal = document.getElementById("name").value.trim();
+let amountVal = Number(document.getElementById("amount").value);
+let typeVal = document.getElementById("type").value;
+let currencyVal = document.getElementById("currency").value;
+let campaignVal = document.getElementById("campaign").value;
+
+if(!idVal || !nameVal || !amountVal){
+alert("اكتب البيانات كاملة");
+return;
+}
+
+if(data.some(d=>d.id===idVal)){
+alert("الرقم مشغول");
+return;
+}
+
+if(data.some(d=>d.name.toLowerCase()===nameVal.toLowerCase())){
+if(!confirm("الاسم موجود، هل تريد الإضافة؟")) return;
+}
+
+data.push({
+id:idVal,
+name:nameVal,
+amount:amountVal,
+type:typeVal,
+currency:currencyVal,
+campaign:campaignVal,
+paid:false
+});
+
+save();
+render();
+
+/* تنظيف */
+document.getElementById("id").value="";
+document.getElementById("name").value="";
+document.getElementById("amount").value="";
+document.getElementById("campaign").value="";
+}
+
+/* EDIT */
+function edit(i){
+
+let d=data[i];
+editIndex=i;
+
+editBox.style.display="block";
+
+e_id.value=d.id;
+e_name.value=d.name;
+e_amount.value=d.amount;
+e_type.value=d.type;
+e_currency.value=d.currency;
+e_campaign.value=d.campaign;
+
+render();
+}
+
+/* SAVE EDIT */
+function saveEdit(){
+
+let d=data[editIndex];
+
+d.id=Number(e_id.value);
+d.name=e_name.value.trim();
+d.amount=Number(e_amount.value);
+d.type=e_type.value;
+d.currency=e_currency.value;
+d.campaign=e_campaign.value;
+
+editBox.style.display="none";
+editIndex=null;
+
+save();
+render();
+}
+
+/* TOGGLE */
+function toggle(i){
+data[i].paid=!data[i].paid;
+save();
+render();
+}
+
+/* DELETE */
+function del(i){
+data.splice(i,1);
+save();
+render();
+}
+
+/* CLEAR ALL */
+function clearAll(){
+if(!confirm("حذف كل المتبرعين؟")) return;
+data=[];
+save();
+render();
+}
+
+/* ================= RENDER (FIXED STATS 100%) ================= */
+function render(){
+
+let s=document.getElementById("search").value?.toLowerCase()||"";
+list.innerHTML="";
+
+data.sort((a,b)=>a.id-b.id);
+
+/* stats */
+let paidEGP=0, paidAED=0, reqEGP=0, reqAED=0;
+
+data.forEach((d,i)=>{
+
+if(
+s &&
+!d.name.toLowerCase().includes(s) &&
+!String(d.id).includes(s)
+) return;
+
+/* stats calc */
+if(d.paid){
+if(d.currency==="EGP") paidEGP += d.amount;
+if(d.currency==="AED") paidAED += d.amount;
+}else{
+if(d.currency==="EGP") reqEGP += d.amount;
+if(d.currency==="AED") reqAED += d.amount;
+}
+
+list.innerHTML+=`
+<div id="item-${i}" class="item ${d.paid?"":"unpaid"} ${editIndex===i?"editing":""}">
+
+<b>#${d.id} - ${d.name}</b><br>
+${d.amount} ${d.currency}<br>
+<small>${d.campaign}</small><br>
+
+<button onclick="toggle(${i})">دفع</button>
+<button onclick="edit(${i})">تعديل</button>
+<button onclick="del(${i})">حذف</button>
+
+</div>
+`;
+});
+
+/* FIXED OUTPUT */
+document.getElementById("paidEGP").innerText = paidEGP;
+document.getElementById("paidAED").innerText = paidAED;
+document.getElementById("reqEGP").innerText = reqEGP;
+document.getElementById("reqAED").innerText = reqAED;
+
+save();
+}
+
+/* EXPORT */
+function exportExcel(type){
+
+let filtered=data;
+
+if(type==="kids") filtered=data.filter(d=>d.type==="kids");
+if(type==="adults") filtered=data.filter(d=>d.type==="adults");
+
+let ws=XLSX.utils.json_to_sheet(filtered);
+let wb=XLSX.utils.book_new();
+
+XLSX.utils.book_append_sheet(wb,ws,"data");
+
+XLSX.writeFile(wb,"donations.xlsx");
+}
+
+/* IMPORT */
+function importExcel(e){
+
+let file=e.target.files[0];
+let reader=new FileReader();
+
+reader.onload=function(ev){
+
+let arr=new Uint8Array(ev.target.result);
+let wb=XLSX.read(arr,{type:"array"});
+
+let ws=wb.Sheets[wb.SheetNames[0]];
+let json=XLSX.utils.sheet_to_json(ws);
+
+json.forEach(r=>{
+data.push({
+id:Number(r.id||r["الرقم"]),
+name:r.name||r["الاسم"],
+amount:Number(r.amount||r["المبلغ"]),
+type:r.type||"kids",
+currency:r.currency||"EGP",
+campaign:r.campaign||"",
+paid:false
+});
+});
+
+save();
+render();
+
+};
+
+reader.readAsArrayBuffer(file);
+}
+
+render();
+
+</script>
+
+</body>
+</html>
